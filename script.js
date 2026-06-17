@@ -1,240 +1,335 @@
-const STUDENTS_KEY = "students";
-const SESSION_KEY = "student_session";
+const API_BASE_URL = "http://localhost:5000/api";
 
-let currentPage = "signup";
-let currentStudent = null;
+const authSection = document.getElementById("auth-section");
+const taskSection = document.getElementById("task-section");
 
-function getStudents() {
-  return JSON.parse(localStorage.getItem(STUDENTS_KEY)) || [];
+const showLoginBtn = document.getElementById("show-login");
+const showRegisterBtn = document.getElementById("show-register");
+
+const loginForm = document.getElementById("login-form");
+const registerForm = document.getElementById("register-form");
+const taskForm = document.getElementById("task-form");
+
+const logoutBtn = document.getElementById("logout-btn");
+const taskList = document.getElementById("task-list");
+const messageBox = document.getElementById("message-box");
+
+const taskIdInput = document.getElementById("task-id");
+const titleInput = document.getElementById("title");
+const descriptionInput = document.getElementById("description");
+const statusInput = document.getElementById("status");
+const priorityInput = document.getElementById("priority");
+const dueDateInput = document.getElementById("dueDate");
+const formTitle = document.getElementById("form-title");
+const taskSubmitBtn = document.getElementById("task-submit-btn");
+const cancelEditBtn = document.getElementById("cancel-edit-btn");
+
+function showMessage(text, type = "info") {
+  const msg = document.createElement("div");
+  msg.className = `message ${type}`;
+  msg.innerText = text;
+  messageBox.appendChild(msg);
+
+  setTimeout(() => {
+    msg.remove();
+  }, 3000);
 }
 
-function saveStudents(students) {
-  localStorage.setItem(STUDENTS_KEY, JSON.stringify(students));
+function saveToken(token) {
+  localStorage.setItem("token", token);
 }
 
-function saveSession(student) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(student));
+function getToken() {
+  return localStorage.getItem("token");
 }
 
-function getSession() {
-  return JSON.parse(localStorage.getItem(SESSION_KEY));
+function removeToken() {
+  localStorage.removeItem("token");
 }
 
-function clearSession() {
-  localStorage.removeItem(SESSION_KEY);
+function showLoginForm() {
+  loginForm.classList.remove("hidden");
+  registerForm.classList.add("hidden");
+  showLoginBtn.classList.add("active");
+  showRegisterBtn.classList.remove("active");
 }
 
-function setPage(page) {
-  currentPage = page;
-  render();
+function showRegisterForm() {
+  registerForm.classList.remove("hidden");
+  loginForm.classList.add("hidden");
+  showRegisterBtn.classList.add("active");
+  showLoginBtn.classList.remove("active");
 }
 
-function setStudent(student) {
-  currentStudent = student;
-}
+showLoginBtn.addEventListener("click", showLoginForm);
+showRegisterBtn.addEventListener("click", showRegisterForm);
 
-function render() {
-  const app = document.getElementById("app");
+registerForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
 
-  if (currentPage === "signup") {
-    app.innerHTML = `
-      <h1>Student Signup</h1>
-      <form id="signupForm">
-        <input type="text" id="name" placeholder="Enter Name" required />
-        <input type="text" id="roll" placeholder="Enter Roll Number" required />
-        <input type="text" id="course" placeholder="Enter Course" required />
-        <input type="email" id="email" placeholder="Enter Email" required />
+  const name = document.getElementById("register-name").value.trim();
+  const email = document.getElementById("register-email").value.trim();
+  const password = document.getElementById("register-password").value.trim();
 
-        <div class="password-box">
-          <input type="password" id="password" placeholder="Enter Password" required />
-          <span id="toggleSignupPassword">Show</span>
-        </div>
-
-        <input type="password" id="confirmPassword" placeholder="Confirm Password" required />
-        <button type="submit">Signup</button>
-      </form>
-      <p>
-        Already have account?
-        <span class="link" id="goLogin">Login</span>
-      </p>
-    `;
-
-    document.getElementById("goLogin").addEventListener("click", () => {
-      setPage("login");
+  try {
+    const res = await fetch(`${API_BASE_URL}/users/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ name, email, password })
     });
 
-    const passwordInput = document.getElementById("password");
-    const confirmPasswordInput = document.getElementById("confirmPassword");
-    const togglePassword = document.getElementById("toggleSignupPassword");
+    const data = await res.json();
 
-    togglePassword.addEventListener("click", () => {
-      const isHidden = passwordInput.type === "password";
-      passwordInput.type = isHidden ? "text" : "password";
-      confirmPasswordInput.type = isHidden ? "text" : "password";
-      togglePassword.textContent = isHidden ? "Hide" : "Show";
-    });
-
-    document.getElementById("signupForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      const name = document.getElementById("name").value.trim();
-      const roll = document.getElementById("roll").value.trim();
-      const course = document.getElementById("course").value.trim();
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value.trim();
-      const confirmPassword = document.getElementById("confirmPassword").value.trim();
-
-      if (!name || !roll || !course || !email || !password || !confirmPassword) {
-        alert("All fields are required");
-        return;
-      }
-
-      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailPattern.test(email)) {
-        alert("Enter valid email");
-        return;
-      }
-
-      if (password.length < 6) {
-        alert("Password must be at least 6 characters");
-        return;
-      }
-
-      if (password !== confirmPassword) {
-        alert("Passwords do not match");
-        return;
-      }
-
-      const students = getStudents();
-
-      const emailExists = students.find((student) => student.email === email);
-      if (emailExists) {
-        alert("Email already registered");
-        return;
-      }
-
-      const rollExists = students.find((student) => student.roll === roll);
-      if (rollExists) {
-        alert("Roll number already exists");
-        return;
-      }
-
-      const newStudent = {
-        id: Date.now(),
-        name: name,
-        roll: roll,
-        course: course,
-        email: email,
-        password: password
-      };
-
-      students.push(newStudent);
-      saveStudents(students);
-
-      alert("Signup Successful");
-      setPage("login");
-    });
-  }
-
-  else if (currentPage === "login") {
-    app.innerHTML = `
-      <h1>Student Login</h1>
-      <form id="loginForm">
-        <input type="email" id="loginEmail" placeholder="Enter Email" required />
-
-        <div class="password-box">
-          <input type="password" id="loginPassword" placeholder="Enter Password" required />
-          <span id="toggleLoginPassword">Show</span>
-        </div>
-
-        <button type="submit">Login</button>
-      </form>
-      <p>
-        Don't have account?
-        <span class="link" id="goSignup">Signup</span>
-      </p>
-    `;
-
-    document.getElementById("goSignup").addEventListener("click", () => {
-      setPage("signup");
-    });
-
-    const loginPassword = document.getElementById("loginPassword");
-    const toggleLoginPassword = document.getElementById("toggleLoginPassword");
-
-    toggleLoginPassword.addEventListener("click", () => {
-      const isHidden = loginPassword.type === "password";
-      loginPassword.type = isHidden ? "text" : "password";
-      toggleLoginPassword.textContent = isHidden ? "Hide" : "Show";
-    });
-
-    document.getElementById("loginForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      const email = document.getElementById("loginEmail").value.trim();
-      const password = document.getElementById("loginPassword").value.trim();
-
-      const students = getStudents();
-
-      const foundStudent = students.find(
-        (student) => student.email === email && student.password === password
-      );
-
-      if (!foundStudent) {
-        alert("Invalid Email or Password");
-        return;
-      }
-
-      saveSession(foundStudent);
-      setStudent(foundStudent);
-      alert("Login Successful");
-      setPage("dashboard");
-    });
-  }
-
-  else if (currentPage === "dashboard") {
-    if (!currentStudent) {
-      app.innerHTML = `<p>No student data found.</p>`;
+    if (!res.ok) {
+      showMessage(data.message || "Registration failed", "error");
       return;
     }
 
-    const allStudents = getStudents();
+    showMessage("Registration successful. Please login.", "success");
+    registerForm.reset();
+    showLoginForm();
+  } catch (error) {
+    showMessage("Server error during registration", "error");
+  }
+});
 
-    app.innerHTML = `
-      <h1>Student Dashboard</h1>
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
 
-      <div class="count-box">
-        Total Students Count: ${allStudents.length}
+  const email = document.getElementById("login-email").value.trim();
+  const password = document.getElementById("login-password").value.trim();
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/users/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ email, password })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showMessage(data.message || "Login failed", "error");
+      return;
+    }
+
+    saveToken(data.token);
+    showMessage("Login successful", "success");
+    loginForm.reset();
+    showTaskSection();
+    fetchTasks();
+  } catch (error) {
+    showMessage("Server error during login", "error");
+  }
+});
+
+logoutBtn.addEventListener("click", () => {
+  removeToken();
+  authSection.classList.remove("hidden");
+  taskSection.classList.add("hidden");
+  showMessage("Logged out successfully", "info");
+});
+
+function showTaskSection() {
+  authSection.classList.add("hidden");
+  taskSection.classList.remove("hidden");
+}
+
+async function fetchTasks() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/tasks`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${getToken()}`
+      }
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showMessage(data.message || "Failed to fetch tasks", "error");
+      return;
+    }
+
+    renderTasks(data);
+  } catch (error) {
+    showMessage("Server error while fetching tasks", "error");
+  }
+}
+
+function renderTasks(tasks) {
+  taskList.innerHTML = "";
+
+  if (!tasks.length) {
+    taskList.innerHTML = "<p>No tasks found.</p>";
+    return;
+  }
+
+  tasks.forEach((task) => {
+    const taskCard = document.createElement("div");
+    taskCard.className = "task-item";
+
+    taskCard.innerHTML = `
+      <h4>${task.title}</h4>
+      <p><strong>Description:</strong> ${task.description || "No description"}</p>
+      <p><strong>Status:</strong> ${task.status}</p>
+      <p><strong>Priority:</strong> ${task.priority}</p>
+      <p><strong>Due Date:</strong> ${
+        task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "No due date"
+      }</p>
+      <div class="task-actions">
+        <button class="edit-btn" onclick='editTask(${JSON.stringify(task)})'>Edit</button>
+        <button class="delete-btn" onclick='deleteTask("${task._id}")'>Delete</button>
+        <button class="${task.status === "completed" ? "pending-btn" : "complete-btn"}"
+          onclick='toggleTaskStatus("${task._id}", "${task.status}")'>
+          ${task.status === "completed" ? "Mark Pending" : "Mark Completed"}
+        </button>
       </div>
-
-      <h2>Welcome ${currentStudent.name}</h2>
-
-      <div class="dashboard-info">
-        <p><strong>Roll No:</strong> ${currentStudent.roll}</p>
-        <p><strong>Course:</strong> ${currentStudent.course}</p>
-        <p><strong>Email:</strong> ${currentStudent.email}</p>
-      </div>
-
-      <button id="logoutBtn">Logout</button>
     `;
 
-    document.getElementById("logoutBtn").addEventListener("click", logout);
+    taskList.appendChild(taskCard);
+  });
+}
+
+taskForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const taskData = {
+    title: titleInput.value.trim(),
+    description: descriptionInput.value.trim(),
+    status: statusInput.value,
+    priority: priorityInput.value,
+    dueDate: dueDateInput.value || null
+  };
+
+  const taskId = taskIdInput.value;
+
+  try {
+    let res;
+
+    if (taskId) {
+      res = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`
+        },
+        body: JSON.stringify(taskData)
+      });
+    } else {
+      res = await fetch(`${API_BASE_URL}/tasks`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`
+        },
+        body: JSON.stringify(taskData)
+      });
+    }
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showMessage(data.message || "Task operation failed", "error");
+      return;
+    }
+
+    showMessage(taskId ? "Task updated successfully" : "Task created successfully", "success");
+    resetTaskForm();
+    fetchTasks();
+  } catch (error) {
+    showMessage("Server error while saving task", "error");
+  }
+});
+
+function editTask(task) {
+  taskIdInput.value = task._id;
+  titleInput.value = task.title;
+  descriptionInput.value = task.description || "";
+  statusInput.value = task.status;
+  priorityInput.value = task.priority;
+  dueDateInput.value = task.dueDate ? task.dueDate.split("T")[0] : "";
+
+  formTitle.innerText = "Edit Task";
+  taskSubmitBtn.innerText = "Update Task";
+  cancelEditBtn.classList.remove("hidden");
+}
+
+cancelEditBtn.addEventListener("click", resetTaskForm);
+
+function resetTaskForm() {
+  taskForm.reset();
+  taskIdInput.value = "";
+  formTitle.innerText = "Add New Task";
+  taskSubmitBtn.innerText = "Add Task";
+  cancelEditBtn.classList.add("hidden");
+}
+
+async function deleteTask(taskId) {
+  if (!confirm("Are you sure you want to delete this task?")) return;
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${getToken()}`
+      }
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showMessage(data.message || "Failed to delete task", "error");
+      return;
+    }
+
+    showMessage("Task deleted successfully", "success");
+    fetchTasks();
+  } catch (error) {
+    showMessage("Server error while deleting task", "error");
   }
 }
 
-function logout() {
-  clearSession();
-  setStudent(null);
-  setPage("login");
+async function toggleTaskStatus(taskId, currentStatus) {
+  const newStatus = currentStatus === "completed" ? "pending" : "completed";
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${getToken()}`
+      },
+      body: JSON.stringify({ status: newStatus })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showMessage(data.message || "Failed to update status", "error");
+      return;
+    }
+
+    showMessage(`Task marked as ${newStatus}`, "success");
+    fetchTasks();
+  } catch (error) {
+    showMessage("Server error while updating status", "error");
+  }
 }
 
-(function init() {
-  const session = getSession();
-  if (session) {
-    currentStudent = session;
-    currentPage = "dashboard";
+window.onload = () => {
+  const token = getToken();
+
+  if (token) {
+    showTaskSection();
+    fetchTasks();
   } else {
-    currentPage = "signup";
+    authSection.classList.remove("hidden");
+    taskSection.classList.add("hidden");
+    showLoginForm();
   }
-  render();
-})();
+};
